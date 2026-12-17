@@ -98,10 +98,13 @@ fn enumerate(e: &Path, handler: &dyn Fn(&Path) -> Result<(), Box<dyn std::error:
 		println!("SKIPPED (LINK) {}", e.display());
 		return Ok(());
 	} else if file_type.is_dir() {
-		let it = std::fs::read_dir(e)?;
-		for e in it {
-			let path = e?.path();
-			enumerate(&path, handler)?;
+		// 走査中のリネームで同じファイルが再び列挙されないよう、先に一覧を確定させます。
+		let mut paths = Vec::new();
+		for entry in std::fs::read_dir(e)? {
+			paths.push(entry?.path());
+		}
+		for path in &paths {
+			enumerate(path, handler)?;
 		}
 		return Ok(());
 	} else {
