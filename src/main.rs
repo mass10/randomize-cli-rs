@@ -20,22 +20,22 @@ fn generate_new_name() -> String {
 /// 入力(改行の手前まで)
 fn input() -> String {
 	let mut line = String::new();
-	let ret = std::io::stdin().read_line(&mut line);
-	if ret.is_err() {
-		println!("[ERROR] {}", ret.err().unwrap());
-		return String::new();
+	match std::io::stdin().read_line(&mut line) {
+		Ok(0) => return String::new(),
+		Ok(_) => return line.trim().to_string(),
+		Err(error) => {
+			println!("[ERROR] {}", error);
+			return String::new();
+		}
 	}
-	if ret.unwrap() == 0 {
-		return String::new();
-	}
-	return (*line.trim()).to_string();
 }
 
 /// 確認
 fn confirm_rename(left: &Path, right: &Path) -> bool {
-	println!("> RENAME {}\n>        {}", left.to_str().unwrap(), right.to_str().unwrap());
+	println!("> RENAME {}\n>        {}", left.display(), right.display());
 	print!("CONTINUE? (y/N)> ");
-	std::io::stdout().flush().unwrap();
+	// フラッシュに失敗しても確認は続行します。
+	let _ = std::io::stdout().flush();
 	let line = input().to_uppercase();
 	if line == "Y" {
 		return true;
@@ -100,8 +100,7 @@ fn enumerate(e: &Path, handler: &dyn Fn(&Path) -> Result<(), Box<dyn std::error:
 	} else if file_type.is_dir() {
 		let it = std::fs::read_dir(e)?;
 		for e in it {
-			let entry = e.unwrap();
-			let path = entry.path();
+			let path = e?.path();
 			enumerate(&path, handler)?;
 		}
 		return Ok(());
@@ -120,9 +119,7 @@ fn main() {
 
 	for e in &args[1..] {
 		let path = Path::new(e);
-		let result = enumerate(path, &on_file_found);
-		if result.is_err() {
-			let error = result.err().unwrap();
+		if let Err(error) = enumerate(path, &on_file_found) {
 			println!("ERROR: {:?}", error);
 			break;
 		}
