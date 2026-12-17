@@ -84,10 +84,20 @@ fn on_file_found(e: &Path) -> Result<(), Box<dyn std::error::Error>> {
 /// * `e` パス
 /// * `handler` ファイルハンドラー
 fn enumerate(e: &Path, handler: &dyn Fn(&Path) -> Result<(), Box<dyn std::error::Error>>) -> Result<(), Box<dyn std::error::Error>> {
-	if !e.exists() {
-		println!("INVALID PATH {}", e.to_str().unwrap());
+	// リンクを辿らずに種別を判定します。
+	let file_type = match std::fs::symlink_metadata(e) {
+		Ok(metadata) => metadata.file_type(),
+		Err(_) => {
+			println!("INVALID PATH {}", e.display());
+			return Ok(());
+		}
+	};
+
+	if file_type.is_symlink() {
+		// シンボリックリンク、ジャンクションは無視します。
+		println!("SKIPPED (LINK) {}", e.display());
 		return Ok(());
-	} else if e.is_dir() {
+	} else if file_type.is_dir() {
 		let it = std::fs::read_dir(e)?;
 		for e in it {
 			let entry = e.unwrap();
